@@ -356,171 +356,31 @@ public abstract class Mob extends Char {
 	
 	protected Char chooseEnemy() {
 
-		Dread dread = buff( Dread.class );
-		if (dread != null) {
-			Char source = (Char)Actor.findById( dread.object );
-			if (source != null) {
-				return source;
-			}
+		//a character we are afraid of is always our 'enemy', so that we know who to flee from
+		Char fearSource = fearSource();
+		if (fearSource != null) {
+			return fearSource;
 		}
 
-		Terror terror = buff( Terror.class );
-		if (terror != null) {
-			Char source = (Char)Actor.findById( terror.object );
-			if (source != null) {
-				return source;
-			}
-		}
-		
 		//if we are an alert enemy, auto-hunt a target that is affected by aggression, even another enemy
-		if ((alignment == Alignment.ENEMY || buff(Amok.class) != null ) && state != PASSIVE && state != SLEEPING) {
-			if (enemy != null && enemy.buff(StoneOfAggression.Aggression.class) != null){
-				state = HUNTING;
-				return enemy;
-			}
-			for (Char ch : Actor.chars()) {
-				if (ch != this && fieldOfView[ch.pos] &&
-						ch.buff(StoneOfAggression.Aggression.class) != null) {
-					state = HUNTING;
-					return ch;
-				}
-			}
+		Char aggressionTarget = aggressionTarget();
+		if (aggressionTarget != null) {
+			state = HUNTING;
+			return aggressionTarget;
 		}
 
-		//find a new enemy if..
-		boolean newEnemy = false;
-		//we have no enemy, or the current one is dead/missing
-		if ( enemy == null || !enemy.isAlive() || !Actor.chars().contains(enemy) || state == WANDERING) {
-			newEnemy = true;
-		//We are amoked and current enemy is the hero
-		} else if (buff( Amok.class ) != null && enemy == Dungeon.hero) {
-			newEnemy = true;
-		//We are charmed and current enemy is what charmed us
-		} else if (buff(Charm.class) != null && buff(Charm.class).object == enemy.id()) {
-			newEnemy = true;
-		}
-
-		//additionally, if we are an ally, find a new enemy if...
-		if (!newEnemy && alignment == Alignment.ALLY){
-			//current enemy is also an ally
-			if (enemy.alignment == Alignment.ALLY){
-				newEnemy = true;
-			//current enemy is invulnerable
-			} else if (enemy.isInvulnerable(getClass())){
-				newEnemy = true;
-			}
-		}
-
-		if ( newEnemy ) {
-
-			HashSet<Char> enemies = new HashSet<>();
-
-			//if we are amoked...
-			if ( buff(Amok.class) != null) {
-				//try to find an enemy mob to attack first.
-				for (Mob mob : Dungeon.level.mobs)
-					if (mob.alignment == Alignment.ENEMY && mob != this
-							&& fieldOfView[mob.pos] && mob.invisible <= 0) {
-						enemies.add(mob);
-					}
-				
-				if (enemies.isEmpty()) {
-					//try to find ally mobs to attack second.
-					for (Mob mob : Dungeon.level.mobs)
-						if (mob.alignment == Alignment.ALLY && mob != this
-								&& fieldOfView[mob.pos] && mob.invisible <= 0) {
-							enemies.add(mob);
-						}
-					
-					if (enemies.isEmpty()) {
-						//try to find the hero third
-						if (fieldOfView[Dungeon.hero.pos] && Dungeon.hero.invisible <= 0) {
-							enemies.add(Dungeon.hero);
-						}
-					}
-				}
-				
-			//if we are an ally...
-			} else if ( alignment == Alignment.ALLY ) {
-				//look for hostile mobs to attack
-				for (Mob mob : Dungeon.level.mobs)
-					if (mob.alignment == Alignment.ENEMY && fieldOfView[mob.pos]
-							&& mob.invisible <= 0 && !mob.isInvulnerable(getClass()))
-						//do not target passive mobs
-						//intelligent allies also don't target mobs which are wandering or asleep
-						if (mob.state != mob.PASSIVE &&
-								(!intelligentAlly || (mob.state != mob.SLEEPING && mob.state != mob.WANDERING))) {
-							enemies.add(mob);
-						}
-				
-			//if we are an enemy...
-			} else if (alignment == Alignment.ENEMY) {
-				//look for ally mobs to attack
-				for (Mob mob : Dungeon.level.mobs)
-					if (mob.alignment == Alignment.ALLY && fieldOfView[mob.pos] && mob.invisible <= 0)
-						enemies.add(mob);
-
-				//and look for the hero
-				if (fieldOfView[Dungeon.hero.pos] && Dungeon.hero.invisible <= 0) {
-					enemies.add(Dungeon.hero);
-				}
-				
-			}
-
-			//do not target anything that's charming us
-			Charm charm = buff( Charm.class );
-			if (charm != null){
-				Char source = (Char)Actor.findById( charm.object );
-				if (source != null && enemies.contains(source) && enemies.size() > 1){
-					enemies.remove(source);
-				}
-			}
-
-			//neutral characters in particular do not choose enemies.
-			if (enemies.isEmpty()){
-				return null;
-			} else {
-				//go after the closest potential enemy, preferring enemies that can be reached/attacked, and the hero if two are equidistant
-				PathFinder.buildDistanceMap(pos, Dungeon.findPassable(this, Dungeon.level.passable, fieldOfView, true));
-				Char closest = null;
-				int closestDist = Integer.MAX_VALUE;
-
-				for (Char curr : enemies){
-					int currDist = Integer.MAX_VALUE;
-					//we aren't trying to move into the target, just toward them
-					for (int i : PathFinder.NEIGHBOURS8){
-						if (PathFinder.distance[curr.pos+i] < currDist){
-							currDist = PathFinder.distance[curr.pos+i];
-						}
-					}
-					if (closest == null){
-						closest = curr;
-						closestDist = currDist;
-					} else if (canAttack(closest) && !canAttack(curr)){
-						continue;
-					} else if ((canAttack(curr) && !canAttack(closest))
-							|| (currDist < closestDist)){
-						closest = curr;
-					} else if ( curr == Dungeon.hero &&
-							(currDist == closestDist) || (canAttack(curr) && canAttack(closest))){
-						closest = curr;
-					}
-				}
-				//if we were going to target the hero, but an afterimage exists, target that instead
-				if (closest == Dungeon.hero){
-					for (Char ch : enemies){
-						if (ch instanceof Feint.AfterImage){
-							closest = ch;
-							break;
-						}
-					}
-				}
-
-				return closest;
-			}
-
-		} else
+		if (!needsNewEnemy()) {
 			return enemy;
+		}
+
+		HashSet<Char> enemies = potentialEnemies();
+		ignoreCharmer( enemies );
+
+		//neutral characters in particular do not choose enemies.
+		if (enemies.isEmpty()) {
+			return null;
+		}
+		return closestEnemy( enemies );
 	}
 	
 	@Override
@@ -554,6 +414,193 @@ public abstract class Mob extends Char {
 			return true;
 		}
 		return false;
+	}
+
+	private static Char charById( int id ) {
+		return (Char)Actor.findById( id );
+	}
+
+	//buvę 2 identiški Dread ir Terror blokai (DRY)
+	private Char fearSource() {
+		Dread dread = buff( Dread.class );
+		if (dread != null) {
+			Char source = charById( dread.object );
+			if (source != null) {
+				return source;
+			}
+		}
+
+		Terror terror = buff( Terror.class );
+		if (terror != null) {
+			return charById( terror.object );
+		}
+		return null;
+	}
+
+	private Char aggressionTarget() {
+		boolean alert = (alignment == Alignment.ENEMY || buff( Amok.class ) != null)
+				&& state != PASSIVE && state != SLEEPING;
+		if (!alert) {
+			return null;
+		}
+
+		if (enemy != null && enemy.buff( StoneOfAggression.Aggression.class ) != null) {
+			return enemy;
+		}
+		for (Char ch : Actor.chars()) {
+			if (ch != this && fieldOfView[ch.pos]
+					&& ch.buff( StoneOfAggression.Aggression.class ) != null) {
+				return ch;
+			}
+		}
+		return null;
+	}
+
+	//buvęs kintamasis newEnemy ir 5 jo sąlygų šakos
+	private boolean needsNewEnemy() {
+		//we have no enemy, or the current one is dead/missing
+		if (enemy == null || !enemy.isAlive() || !Actor.chars().contains( enemy ) || state == WANDERING) {
+			return true;
+		}
+
+		//we are amoked and current enemy is the hero
+		if (buff( Amok.class ) != null && enemy == Dungeon.hero) {
+			return true;
+		}
+
+		//we are charmed and current enemy is what charmed us
+		Charm charm = buff( Charm.class );
+		if (charm != null && charm.object == enemy.id()) {
+			return true;
+		}
+
+		//allies also look for a new enemy if the current one is an ally or is invulnerable to us
+		return alignment == Alignment.ALLY
+				&& (enemy.alignment == Alignment.ALLY || enemy.isInvulnerable( getClass() ));
+	}
+
+	private HashSet<Char> potentialEnemies() {
+		if (buff( Amok.class ) != null) {
+			return amokedTargets();
+		} else if (alignment == Alignment.ALLY) {
+			return allyTargets();
+		} else if (alignment == Alignment.ENEMY) {
+			return enemyTargets();
+		} else {
+			return new HashSet<>();
+		}
+	}
+
+	//amoked: enemy mobs first, ally mobs second, the hero third
+	private HashSet<Char> amokedTargets() {
+		HashSet<Char> targets = new HashSet<>( visibleMobs( Alignment.ENEMY ) );
+		if (targets.isEmpty()) {
+			targets.addAll( visibleMobs( Alignment.ALLY ) );
+		}
+		if (targets.isEmpty() && canSee( Dungeon.hero )) {
+			targets.add( Dungeon.hero );
+		}
+		return targets;
+	}
+
+	//allies attack hostile mobs, but not passive ones
+	//intelligent allies also don't target mobs which are wandering or asleep
+	private HashSet<Char> allyTargets() {
+		HashSet<Char> targets = new HashSet<>();
+		for (Mob mob : visibleMobs( Alignment.ENEMY )) {
+			if (!mob.isInvulnerable( getClass() ) && isWorthAttackingAsAlly( mob )) {
+				targets.add( mob );
+			}
+		}
+		return targets;
+	}
+
+	private boolean isWorthAttackingAsAlly( Mob mob ) {
+		if (mob.state == mob.PASSIVE) {
+			return false;
+		}
+		return !intelligentAlly || (mob.state != mob.SLEEPING && mob.state != mob.WANDERING);
+	}
+
+	//enemies attack ally mobs and the hero
+	private HashSet<Char> enemyTargets() {
+		HashSet<Char> targets = new HashSet<>( visibleMobs( Alignment.ALLY ) );
+		if (canSee( Dungeon.hero )) {
+			targets.add( Dungeon.hero );
+		}
+		return targets;
+	}
+
+	//buvę 4 beveik vienodi ciklai per Dungeon.level.mobs (DRY)
+	private HashSet<Mob> visibleMobs( Alignment mobAlignment ) {
+		HashSet<Mob> result = new HashSet<>();
+		for (Mob mob : Dungeon.level.mobs) {
+			if (mob != this && mob.alignment == mobAlignment && canSee( mob )) {
+				result.add( mob );
+			}
+		}
+		return result;
+	}
+
+	private boolean canSee( Char ch ) {
+		return fieldOfView[ch.pos] && ch.invisible <= 0;
+	}
+
+	//do not target anything that's charming us, unless it is our only option
+	private void ignoreCharmer( HashSet<Char> enemies ) {
+		Charm charm = buff( Charm.class );
+		if (charm == null) {
+			return;
+		}
+		Char source = charById( charm.object );
+		if (source != null && enemies.contains( source ) && enemies.size() > 1) {
+			enemies.remove( source );
+		}
+	}
+
+	//go after the closest potential enemy, preferring enemies that can be reached/attacked, and the hero if two are equidistant
+	private Char closestEnemy( HashSet<Char> enemies ) {
+		PathFinder.buildDistanceMap(pos, Dungeon.findPassable(this, Dungeon.level.passable, fieldOfView, true));
+		Char closest = null;
+		int closestDist = Integer.MAX_VALUE;
+
+		for (Char curr : enemies){
+			int currDist = pathDistanceTo( curr );
+			if (closest == null){
+				closest = curr;
+				closestDist = currDist;
+			} else if (canAttack(closest) && !canAttack(curr)){
+				continue;
+			} else if ((canAttack(curr) && !canAttack(closest))
+					|| (currDist < closestDist)){
+				closest = curr;
+			} else if ((curr == Dungeon.hero && currDist == closestDist)
+					|| (canAttack(curr) && canAttack(closest))){
+				closest = curr;
+			}
+		}
+		return afterImageInsteadOfHero( closest, enemies );
+	}
+
+	//we aren't trying to move into the target, just toward them
+	private int pathDistanceTo( Char target ) {
+		int dist = Integer.MAX_VALUE;
+		for (int i : PathFinder.NEIGHBOURS8){
+			dist = Math.min( dist, PathFinder.distance[target.pos+i] );
+		}
+		return dist;
+	}
+
+	//if we were going to target the hero, but an afterimage exists, target that instead
+	private static Char afterImageInsteadOfHero( Char closest, HashSet<Char> enemies ) {
+		if (closest == Dungeon.hero){
+			for (Char ch : enemies){
+				if (ch instanceof Feint.AfterImage){
+					return ch;
+				}
+			}
+		}
+		return closest;
 	}
 	
 	protected boolean canAttack( Char enemy ) {

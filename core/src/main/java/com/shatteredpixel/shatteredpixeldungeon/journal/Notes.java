@@ -67,6 +67,7 @@ import com.watabou.utils.Reflection;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
+import java.util.Objects;
 
 public class Notes {
 	
@@ -277,7 +278,12 @@ public class Notes {
 					&& landmark == ((LandmarkRecord) obj).landmark
 					&& depth() == ((LandmarkRecord) obj).depth();
 		}
-		
+
+		@Override
+		public int hashCode() {
+			return Objects.hash(landmark, depth());
+		}
+
 		private static final String LANDMARK	= "landmark";
 		
 		@Override
@@ -356,7 +362,13 @@ public class Notes {
 			return (obj instanceof KeyRecord)
 					&& key.isSimilar(((KeyRecord) obj).key);
 		}
-		
+
+		//Key.isSimilar() compares the key's class and depth
+		@Override
+		public int hashCode() {
+			return Objects.hash(key.getClass(), key.depth);
+		}
+
 		private static final String KEY	= "key";
 		
 		@Override
@@ -495,6 +507,12 @@ public class Notes {
 		@Override
 		public boolean equals(Object obj) {
 			return obj instanceof CustomRecord && ((CustomRecord) obj).ID == ID;
+		}
+
+
+		@Override
+		public int hashCode() {
+			return Integer.hashCode(ID);
 		}
 
 		private static final String TYPE        = "type";

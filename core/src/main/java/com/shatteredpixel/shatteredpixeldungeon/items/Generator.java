@@ -215,6 +215,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
+import java.util.Locale;
 
 public class Generator {
 
@@ -897,6 +898,12 @@ public class Generator {
 	private static final String CATEGORY_SEED = "_seed";
 	private static final String CATEGORY_DROPPED = "_dropped";
 
+
+	//Locale.ROOT keeps save keys identical on every system locale (e.g. Turkish 'I' -> 'ı')
+	private static String bundleKey(Category cat, String suffix) {
+		return cat.name().toLowerCase(Locale.ROOT) + suffix;
+	}
+
 	public static void storeInBundle(Bundle bundle) {
 		bundle.put(FIRST_DECK, usingFirstDeck);
 
@@ -910,15 +917,15 @@ public class Generator {
 		for (Category cat : Category.values()){
 			if (cat.defaultProbs == null) continue;
 
-			bundle.put(cat.name().toLowerCase() + CATEGORY_PROBS, cat.probs);
+			bundle.put(bundleKey(cat, CATEGORY_PROBS), cat.probs);
 
 			if (cat.defaultProbs2 != null){
-				bundle.put(cat.name().toLowerCase() + CATEGORY_USING_PROBS2, cat.using2ndProbs);
+				bundle.put(bundleKey(cat, CATEGORY_USING_PROBS2), cat.using2ndProbs);
 			}
 
 			if (cat.seed != null) {
-				bundle.put(cat.name().toLowerCase() + CATEGORY_SEED, cat.seed);
-				bundle.put(cat.name().toLowerCase() + CATEGORY_DROPPED, cat.dropped);
+				bundle.put(bundleKey(cat, CATEGORY_SEED), cat.seed);
+				bundle.put(bundleKey(cat, CATEGORY_DROPPED), cat.dropped);
 			}
 		}
 	}
@@ -938,19 +945,19 @@ public class Generator {
 		}
 
 		for (Category cat : Category.values()){
-			if (bundle.contains(cat.name().toLowerCase() + CATEGORY_PROBS)){
-				float[] probs = bundle.getFloatArray(cat.name().toLowerCase() + CATEGORY_PROBS);
+			if (bundle.contains(bundleKey(cat, CATEGORY_PROBS))){
+				float[] probs = bundle.getFloatArray(bundleKey(cat, CATEGORY_PROBS));
 				if (cat.defaultProbs != null && probs.length == cat.defaultProbs.length){
 					cat.probs = probs;
 				}
-				if (bundle.contains(cat.name().toLowerCase() + CATEGORY_USING_PROBS2)){
-					cat.using2ndProbs = bundle.getBoolean(cat.name().toLowerCase() + CATEGORY_USING_PROBS2);
+				if (bundle.contains(bundleKey(cat, CATEGORY_USING_PROBS2))){
+					cat.using2ndProbs = bundle.getBoolean(bundleKey(cat, CATEGORY_USING_PROBS2));
 				} else {
 					cat.using2ndProbs = false;
 				}
-				if (bundle.contains(cat.name().toLowerCase() + CATEGORY_SEED)){
-					cat.seed = bundle.getLong(cat.name().toLowerCase() + CATEGORY_SEED);
-					cat.dropped = bundle.getInt(cat.name().toLowerCase() + CATEGORY_DROPPED);
+				if (bundle.contains(bundleKey(cat, CATEGORY_SEED))){
+					cat.seed = bundle.getLong(bundleKey(cat, CATEGORY_SEED));
+					cat.dropped = bundle.getInt(bundleKey(cat, CATEGORY_DROPPED));
 				}
 
 				//pre-v3.3.0 conversion for artifacts (addition of tome and key)

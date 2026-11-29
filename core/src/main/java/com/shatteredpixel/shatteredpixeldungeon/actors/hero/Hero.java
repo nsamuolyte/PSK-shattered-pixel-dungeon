@@ -390,29 +390,38 @@ public class Hero extends Char {
 		return total;
 	}
 
+	private static final int SUBCLASS_TALENT_TIER = 3;
+	private static final int ARMOR_ABILITY_TALENT_TIER = 4;
+	private static final int DIVINE_INSPIRATION_BONUS = 2;
+
 	public int talentPointsAvailable(int tier){
-		if (lvl < (Talent.tierLevelThresholds[tier] - 1)
-			|| (tier == 3 && subClass == HeroSubClass.NONE)
-			|| (tier == 4 && armorAbility == null)) {
+		if (isTalentTierLocked(tier)) {
 			return 0;
-		} else if (lvl >= Talent.tierLevelThresholds[tier+1]){
-			return Talent.tierLevelThresholds[tier+1] - Talent.tierLevelThresholds[tier] - talentPointsSpent(tier) + bonusTalentPoints(tier);
-		} else {
-			return 1 + lvl - Talent.tierLevelThresholds[tier] - talentPointsSpent(tier) + bonusTalentPoints(tier);
 		}
+		return talentPointsEarned(tier) - talentPointsSpent(tier) + bonusTalentPoints(tier);
 	}
 
 	public int bonusTalentPoints(int tier){
-		if (lvl < (Talent.tierLevelThresholds[tier]-1)
-				|| (tier == 3 && subClass == HeroSubClass.NONE)
-				|| (tier == 4 && armorAbility == null)) {
-			return 0;
-		} else if (buff(PotionOfDivineInspiration.DivineInspirationTracker.class) != null
-					&& buff(PotionOfDivineInspiration.DivineInspirationTracker.class).isBoosted(tier)) {
-			return 2;
-		} else {
+		if (isTalentTierLocked(tier)) {
 			return 0;
 		}
+		PotionOfDivineInspiration.DivineInspirationTracker inspiration
+				= buff(PotionOfDivineInspiration.DivineInspirationTracker.class);
+		boolean boosted = inspiration != null && inspiration.isBoosted(tier);
+		return boosted ? DIVINE_INSPIRATION_BONUS : 0;
+	}
+
+	//one point per level from the tier's threshold, capped when the next tier is reached
+	private int talentPointsEarned(int tier){
+		int nextTierThreshold = Talent.tierLevelThresholds[tier+1];
+		return Math.min(lvl + 1, nextTierThreshold) - Talent.tierLevelThresholds[tier];
+	}
+
+	private boolean isTalentTierLocked(int tier){
+		boolean levelTooLow = lvl < Talent.tierLevelThresholds[tier] - 1;
+		boolean missingSubclass = tier == SUBCLASS_TALENT_TIER && subClass == HeroSubClass.NONE;
+		boolean missingArmorAbility = tier == ARMOR_ABILITY_TALENT_TIER && armorAbility == null;
+		return levelTooLow || missingSubclass || missingArmorAbility;
 	}
 	
 	public String className() {

@@ -154,7 +154,7 @@ public class Bones {
 	public static ArrayList<Item> get() {
 		//daily runs do not interact with remains
 		if (Dungeon.daily){
-			return null;
+			return new ArrayList<>();
 		}
 
 		if (depth == -1) {
@@ -180,7 +180,7 @@ public class Bones {
 				return get();
 
 			} catch (IOException e) {
-				return null;
+				return new ArrayList<>();
 			}
 
 		} else {
@@ -250,9 +250,9 @@ public class Bones {
 					result.add(item);
 				}
 
-				return result.isEmpty() ? null : result;
+				return result;
 			} else {
-				return null;
+				return new ArrayList<>();
 			}
 		}
 	}

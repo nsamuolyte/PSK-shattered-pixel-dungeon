@@ -491,7 +491,7 @@ public abstract class RegularLevel extends Level {
 
 		Random.pushGenerator( Random.Long() );
 			ArrayList<Item> bonesItems = Bones.get();
-			if (bonesItems != null) {
+			if (!bonesItems.isEmpty()) {
 				int cell = randomDropCell();
 				if (map[cell] == Terrain.HIGH_GRASS || map[cell] == Terrain.FURROWED_GRASS) {
 					map[cell] = Terrain.GRASS;

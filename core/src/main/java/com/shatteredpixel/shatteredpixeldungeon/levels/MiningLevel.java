@@ -179,7 +179,7 @@ public class MiningLevel extends CavesLevel {
 	protected void createItems() {
 		Random.pushGenerator(Random.Long());
 			ArrayList<Item> bonesItems = Bones.get();
-			if (bonesItems != null) {
+			if (!bonesItems.isEmpty()) {
 				int cell = randomDropCell();
 				if (map[cell] == Terrain.HIGH_GRASS || map[cell] == Terrain.FURROWED_GRASS) {
 					map[cell] = Terrain.GRASS;

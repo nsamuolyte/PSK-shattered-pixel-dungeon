@@ -222,7 +222,7 @@ public class CavesBossLevel extends Level {
 	protected void createItems() {
 		Random.pushGenerator(Random.Long());
 			ArrayList<Item> bonesItems = Bones.get();
-			if (bonesItems != null) {
+			if (!bonesItems.isEmpty()) {
 				int pos;
 				do {
 					pos = randomRespawnCell(null);

@@ -107,7 +107,7 @@ public class DeadEndLevel extends Level {
 	protected void createItems() {
 		Random.pushGenerator(Random.Long());
 			ArrayList<Item> bonesItems = Bones.get();
-			if (bonesItems != null) {
+			if (!bonesItems.isEmpty()) {
 				for (Item i : bonesItems) {
 					drop(i, entrance()-width()).setHauntedIfCursed().type = Heap.Type.REMAINS;
 				}
